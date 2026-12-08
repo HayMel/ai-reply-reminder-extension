@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AI Reply Reminder — Unit Tests</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; background: #11141c; color: #f3f4f6; }
+    h1 { font-size: 20px; margin-bottom: 14px; }
+    .summary { padding: 12px 16px; border-radius: 10px; font-weight: 700; margin-bottom: 16px; }
+    .summary.pass { background: #064e3b; color: #6ee7b7; }
+    .summary.fail { background: #7f1d1d; color: #fca5a5; }
+    .case { padding: 10px 14px; border-radius: 8px; margin-bottom: 8px; background: #1c202c; border-left: 4px solid #34d399; }
+    .case.fail { border-left-color: #f87171; }
+    .err { color: #fca5a5; font-family: monospace; font-size: 12px; margin-top: 6px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>AI Reply Reminder — Core Module Tests</h1>
+  <div id="summary" class="summary">Running tests…</div>
+  <div id="results"></div>
+
+  <script type="module">
+    import { detectPlatformFromUrl, mergeSettings, DEFAULT_SETTINGS } from '../shared/defaults.js';
+    import { computePresetTimestamp, categorizeReminders, formatRelativeCountdown, toLocalDateTimeInputValue } from '../shared/time.js';
+    import { createMessageFingerprint, createSnippet, findBestMatchingCandidateIndex, scoreMessageCandidate } from '../shared/fingerprint.js';
+    import { buildGoogleCalendarTemplateUrl, formatCalendarUtcTimestamp, parseOAuthRedirectHash } from '../shared/calendar.js';
+
+    function assertEqual(actual, expected, msg = '') {
+      if (actual !== expected) {
+        throw new Error(`${msg}\nExpected: ${JSON.stringify(expected)}\nActual:   ${JSON.stringify(actual)}`);
+      }
+    }
+    function assertOk(cond, msg = 'Expected truthy value') {
+      if (!cond) throw new Error(msg);
+    }
+
+    const cases = [
+      ['Platform detection (Gemini, ChatGPT, Claude, Web)', () => {
+        assertEqual(detectPlatformFromUrl('https://gemini.google.com/app/abc123'), 'gemini');
+        assertEqual(detectPlatformFromUrl('https://chatgpt.com/c/999'), 'chatgpt');
+        assertEqual(detectPlatformFromUrl('https://claude.ai/chat/xyz'), 'claude');
+        assertEqual(detectPlatformFromUrl('https://example.com'), 'web');
+      }],
+      ['Settings deep merge preserves defaults', () => {
+        const merged = mergeSettings({ notifications: { soundEnabled: false } });
+        assertEqual(merged.notifications.soundEnabled, false);
+        assertEqual(merged.notifications.desktopEnabled, DEFAULT_SETTINGS.notifications.desktopEnabled);
+        assertEqual(merged.phone.mode, 'link');
+      }],
+      ['Preset time computation (relative & time-of-day rollover)', () => {
+        const base = new Date(2026, 10, 23, 14, 0, 0, 0);
+        assertEqual(computePresetTimestamp({ kind: 'relative', minutes: 30 }, base), base.getTime() + 1_800_000);
+        const late = new Date(2026, 10, 23, 22, 0, 0, 0);
+        const rolled = new Date(computePresetTimestamp({ kind: 'timeOfDay', dayOffset: 0, hour: 20, minute: 0 }, late));
+        assertEqual(rolled.getDate(), 24);
+        assertEqual(rolled.getHours(), 20);
+      }],
+      ['Reminder bucketing (upcoming / due / completed)', () => {
+        const now = 1_000_000;
+        const b = categorizeReminders([
+          { id: '1', status: 'scheduled', remindAt: now + 60_000 },
+          { id: '2', status: 'scheduled', remindAt: now - 5_000 },
+          { id: '3', status: 'fired', remindAt: now - 10_000 },
+          { id: '4', status: 'completed', remindAt: now - 20_000, completedAt: now - 1_000 }
+        ], now);
+        assertEqual(b.upcoming.map(r => r.id).join(','), '1');
+        assertEqual(b.due.map(r => r.id).join(','), '2,3');
+        assertEqual(b.completed.map(r => r.id).join(','), '4');
+      }],
+      ['Countdown & datetime input formatting', () => {
+        const now = 1_700_000_000_000;
+        assertEqual(formatRelativeCountdown(now + 45 * 60_000, now), 'in 45m');
+        assertEqual(formatRelativeCountdown(now - 90 * 60_000, now), '1h 30m overdue');
+        assertEqual(toLocalDateTimeInputValue(new Date(2026, 0, 5, 8, 7).getTime()), '2026-01-05T08:07');
+      }],
+      ['Message fingerprinting & fuzzy match', () => {
+        const msgA = 'Docker multi-stage builds keep production images tiny.';
+        const msgB = 'Compare PostgreSQL B-Tree, GIN, and BRIN indexes for JSONB workloads.';
+        const fp = createMessageFingerprint(msgB, 1);
+        assertOk(scoreMessageCandidate(fp, msgB, 1) >= 100);
+        assertEqual(findBestMatchingCandidateIndex(fp, [msgA, 'Short reply', msgB]), 2);
+        assertEqual(createSnippet('  hello   world  ', 50), 'hello world');
+      }],
+      ['Google Calendar 1-click URL & OAuth hash parser', () => {
+        const start = Date.UTC(2026, 10, 24, 16, 30, 0);
+        assertEqual(formatCalendarUtcTimestamp(start), '20261124T163000Z');
+        const url = buildGoogleCalendarTemplateUrl({
+          platform: 'gemini',
+          chatTitle: 'Docker networking',
+          note: 'Read step 2',
+          snippet: 'Use a user-defined bridge network.',
+          url: 'https://gemini.google.com/app/test123',
+          remindAt: start
+        }, 15);
+        const parsed = new URL(url);
+        assertEqual(parsed.searchParams.get('text'), '[Gemini] Read step 2');
+        assertEqual(parsed.searchParams.get('dates'), '20261124T163000Z/20261124T164500Z');
+        const auth = parseOAuthRedirectHash('https://abc.chromiumapp.org/oauth2#access_token=tok_123&expires_in=3600');
+        assertEqual(auth.accessToken, 'tok_123');
+      }]
+    ];
+
+    let passed = 0;
+    const out = document.getElementById('results');
+    for (const [name, fn] of cases) {
+      const div = document.createElement('div');
+      try {
+        fn();
+        passed++;
+        div.className = 'case pass';
+        div.textContent = `✓ ${name}`;
+      } catch (err) {
+        div.className = 'case fail';
+        div.innerHTML = `✕ ${name}<div class="err">${err.message}</div>`;
+      }
+      out.appendChild(div);
+    }
+
+    const summary = document.getElementById('summary');
+    summary.textContent = `${passed} / ${cases.length} tests passed`;
+    summary.className = `summary ${passed === cases.length ? 'pass' : 'fail'}`;
+  </script>
+</body>
+</html>

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Reply Reminder — Settings &amp; Reminders</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="" class="logo">
+        <div>
+          <h1>AI Reply Reminder</h1>
+          <span class="version">v1.0.0</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a href="#notifications" class="nav-link active">Notification Types</a>
+        <a href="#phone-sync" class="nav-link">Phone Sync (Google)</a>
+        <a href="#presets" class="nav-link">Quick Time Presets</a>
+        <a href="#platforms" class="nav-link">AI Platforms</a>
+        <a href="#reminders" class="nav-link">All Reminders <span id="nav-reminder-count" class="nav-badge">0</span></a>
+      </nav>
+
+      <div class="sidebar-tip">
+        <strong>Tip:</strong> On Gemini, ChatGPT, or Claude, hover any AI response and click the bell icon—or right-click anywhere inside a reply.
+      </div>
+    </aside>
+
+    <main class="content">
+      <!-- Section 1: Notification Types -->
+      <section id="notifications" class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Notification Types</h2>
+            <p>Choose how you want to be alerted when a saved AI reply reminder is due.</p>
+          </div>
+          <button id="btn-test-notif" class="btn btn-primary" type="button">Send Test Notification</button>
+        </div>
+
+        <div class="setting-list">
+          <label class="toggle-row">
+            <div>
+              <strong>Desktop Notification</strong>
+              <span>Show a Chrome notification banner with message preview, Open Chat, and Snooze buttons.</span>
+            </div>
+            <input id="opt-desktop" type="checkbox" class="switch">
+          </label>
+
+          <label class="toggle-row">
+            <div>
+              <strong>Persistent Notification (Stay Until Dismissed)</strong>
+              <span>Keep the notification on screen until you click Open Chat, Snooze, or close it.</span>
+            </div>
+            <input id="opt-persistent" type="checkbox" class="switch">
+          </label>
+
+          <div class="toggle-row">
+            <div>
+              <strong>Notification Sound Chime</strong>
+              <span>Play a gentle synthesized chime when a reminder triggers.</span>
+              <div class="inline-controls">
+                <select id="opt-sound-style" class="select">
+                  <option value="gentle">Gentle Triad</option>
+                  <option value="crisp">Crisp Bell</option>
+                  <option value="double">Double Ping</option>
+                </select>
+                <button id="btn-test-sound" class="btn btn-secondary" type="button">Preview Sound</button>
+              </div>
+            </div>
+            <input id="opt-sound" type="checkbox" class="switch">
+          </div>
+
+          <label class="toggle-row">
+            <div>
+              <strong>Toolbar Icon Badge</strong>
+              <span>Show a red counter on the extension icon whenever reminders are due or overdue.</span>
+            </div>
+            <input id="opt-badge" type="checkbox" class="switch">
+          </label>
+
+          <label class="toggle-row">
+            <div>
+              <strong>Auto-Open Chat Tab</strong>
+              <span>Automatically open the conversation in a background tab when the reminder fires.</span>
+            </div>
+            <input id="opt-auto-open" type="checkbox" class="switch">
+          </label>
+
+          <div class="toggle-row">
+            <div>
+              <strong>Default Snooze Duration</strong>
+              <span>Used for the Snooze button on desktop notifications and in the popup.</span>
+            </div>
+            <select id="opt-snooze" class="select">
+              <option value="5">5 minutes</option>
+              <option value="15">15 minutes</option>
+              <option value="30">30 minutes</option>
+              <option value="60">1 hour</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Phone Notifications via Google Account -->
+      <section id="phone-sync" class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Phone Notifications (Google Account)</h2>
+            <p>Send reminders to your phone signed into the same Google account via Google Calendar push notifications.</p>
+          </div>
+          <span id="google-status-pill" class="status-pill">Not connected</span>
+        </div>
+
+        <div class="setting-list">
+          <div class="radio-group">
+            <label class="radio-card">
+              <input type="radio" name="phone-mode" value="link">
+              <div>
+                <strong>1-Click Google Calendar Link (Zero Setup)</strong>
+                <span>Opens a pre-filled Google Calendar event tab with the AI message snippet and chat link. Click Save to alert your phone.</span>
+              </div>
+            </label>
+
+            <label class="radio-card">
+              <input type="radio" name="phone-mode" value="oauth">
+              <div>
+                <strong>Google Calendar Auto-Sync (Optional OAuth)</strong>
+                <span>Automatically creates a Google Calendar event with an exact-time phone notification in the background—no extra clicks.</span>
+              </div>
+            </label>
+
+            <label class="radio-card">
+              <input type="radio" name="phone-mode" value="off">
+              <div>
+                <strong>Desktop Only (Off)</strong>
+                <span>Disable the phone notification option in the reminder popover.</span>
+              </div>
+            </label>
+          </div>
+
+          <label class="toggle-row">
+            <div>
+              <strong>Pre-check "Also notify phone" by default</strong>
+              <span>Automatically enable phone notification whenever you mark an AI reply.</span>
+            </div>
+            <input id="opt-phone-default" type="checkbox" class="switch">
+          </label>
+
+          <div id="oauth-config-box" class="oauth-box">
+            <div class="oauth-header">
+              <strong>Google Account Auto-Sync Setup</strong>
+              <span class="hint">Required only for automatic background Calendar sync</span>
+            </div>
+
+            <div class="field">
+              <label for="opt-redirect-uri">1. Your Extension Redirect URI (paste into Google Cloud Console)</label>
+              <div class="input-row">
+                <input id="opt-redirect-uri" class="input mono" type="text" readonly>
+                <button id="btn-copy-redirect" class="btn btn-secondary" type="button">Copy</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="opt-client-id">2. Google OAuth 2.0 Client ID (Web Application type)</label>
+              <div class="input-row">
+                <input id="opt-client-id" class="input mono" type="text" placeholder="1234567890-abcdefg.apps.googleusercontent.com">
+                <button id="btn-google-connect" class="btn btn-primary" type="button">Connect Google Account</button>
+                <button id="btn-google-disconnect" class="btn btn-secondary hidden" type="button">Disconnect</button>
+              </div>
+            </div>
+
+            <div class="oauth-actions">
+              <button id="btn-google-test" class="btn btn-secondary" type="button">Create Test Calendar Event</button>
+              <span id="oauth-feedback" class="feedback-inline"></span>
+            </div>
+
+            <details class="setup-guide">
+              <summary>How to create a free Google OAuth Client ID (takes ~2 minutes)</summary>
+              <ol>
+                <li>Open <a href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noreferrer">Google Cloud Console</a>, create/select a project, and enable the <strong>Google Calendar API</strong>.</li>
+                <li>Go to <strong>Google Auth Platform → Audience</strong>, set User Type to <strong>External</strong> (or Internal), and add your Gmail address under <strong>Test users</strong>.</li>
+                <li>Go to <strong>Clients → Create Client → Web application</strong>.</li>
+                <li>Under <strong>Authorized redirect URIs</strong>, paste the Redirect URI shown above, click <strong>Create</strong>, and paste the Client ID into box #2.</li>
+              </ol>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Quick Time Presets -->
+      <section id="presets" class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Quick Time Presets</h2>
+            <p>Customize the quick-pick buttons displayed in the in-page reminder popover.</p>
+          </div>
+          <button id="btn-reset-presets" class="btn btn-secondary" type="button">Reset Defaults</button>
+        </div>
+
+        <div id="presets-list" class="presets-editor"></div>
+
+        <div class="add-preset-row">
+          <input id="new-preset-label" class="input" type="text" placeholder="Label (e.g. In 2 hours)">
+          <select id="new-preset-kind" class="select">
+            <option value="relative">After X minutes</option>
+            <option value="timeOfDay">Time of day</option>
+          </select>
+          <input id="new-preset-minutes" class="input small" type="number" min="1" max="43200" value="120" placeholder="Mins">
+          <input id="new-preset-time" class="input small hidden" type="time" value="21:00">
+          <select id="new-preset-day" class="select hidden">
+            <option value="0">Today</option>
+            <option value="1">Tomorrow</option>
+          </select>
+          <button id="btn-add-preset" class="btn btn-primary" type="button">Add Preset</button>
+        </div>
+      </section>
+
+      <!-- Section 4: Supported AI Platforms -->
+      <section id="platforms" class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Supported AI Platforms</h2>
+            <p>Enable or disable the inline reminder bell button per platform.</p>
+          </div>
+        </div>
+
+        <div class="setting-list">
+          <label class="toggle-row">
+            <div>
+              <strong>Google Gemini</strong>
+              <span>gemini.google.com</span>
+            </div>
+            <input id="opt-plat-gemini" type="checkbox" class="switch">
+          </label>
+          <label class="toggle-row">
+            <div>
+              <strong>ChatGPT</strong>
+              <span>chatgpt.com &amp; chat.openai.com</span>
+            </div>
+            <input id="opt-plat-chatgpt" type="checkbox" class="switch">
+          </label>
+          <label class="toggle-row">
+            <div>
+              <strong>Claude</strong>
+              <span>claude.ai</span>
+            </div>
+            <input id="opt-plat-claude" type="checkbox" class="switch">
+          </label>
+          <label class="toggle-row">
+            <div>
+              <strong>Right-Click Context Menu</strong>
+              <span>Right-click inside any AI reply (or highlighted text on any website) to set a reminder.</span>
+            </div>
+            <input id="opt-plat-context" type="checkbox" class="switch">
+          </label>
+        </div>
+      </section>
+
+      <!-- Section 5: All Reminders Manager -->
+      <section id="reminders" class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Your Reminders</h2>
+            <p>Search, reschedule, jump back to the exact AI reply, or export your list.</p>
+          </div>
+          <div class="toolbar-btns">
+            <button id="btn-export" class="btn btn-secondary" type="button">Export JSON</button>
+            <button id="btn-import" class="btn btn-secondary" type="button">Import JSON</button>
+            <input id="file-import" type="file" accept="application/json" class="hidden">
+            <button id="btn-clear-done" class="btn btn-secondary" type="button">Clear Done</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <input id="filter-search" class="input" type="search" placeholder="Search notes, AI snippets, or chat titles…">
+          <select id="filter-status" class="select">
+            <option value="all">All Statuses</option>
+            <option value="upcoming">Upcoming</option>
+            <option value="due">Due / Overdue</option>
+            <option value="completed">Completed</option>
+          </select>
+          <select id="filter-platform" class="select">
+            <option value="all">All Platforms</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="chatgpt">ChatGPT</option>
+            <option value="claude">Claude</option>
+            <option value="web">Web Page</option>
+          </select>
+        </div>
+
+        <div id="all-reminders-list" class="reminders-table"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>
