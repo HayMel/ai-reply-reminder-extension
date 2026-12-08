@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Reply Reminder</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="" class="logo">
+        <div>
+          <h1>AI Reply Reminder</h1>
+          <p class="subtitle" id="status-line">Loading reminders…</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-quick-add" class="icon-btn primary-tint" type="button" title="Remind me about current tab">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+        <button id="btn-open-settings" class="icon-btn" type="button" title="Settings & Notification Preferences">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Quick Add Panel -->
+    <section id="quick-add-panel" class="quick-add hidden">
+      <div class="quick-add-header">
+        <strong>Quick Reminder</strong>
+        <button id="btn-close-quick-add" class="text-btn" type="button">Cancel</button>
+      </div>
+      <div class="qa-preview" id="qa-preview">Current tab</div>
+      <input id="qa-note" class="input" type="text" maxlength="160" placeholder="Note (e.g. Finish reading this response)">
+      <div class="qa-presets" id="qa-presets"></div>
+      <input id="qa-datetime" class="input" type="datetime-local">
+      <label class="qa-checkbox">
+        <input id="qa-phone" type="checkbox">
+        <span>Also notify phone via Google Calendar</span>
+      </label>
+      <div class="qa-error hidden" id="qa-error"></div>
+      <button id="btn-save-quick-add" class="btn-primary full" type="button">Save Reminder</button>
+    </section>
+
+    <!-- Filter Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="upcoming" type="button">
+        Upcoming <span class="count" id="count-upcoming">0</span>
+      </button>
+      <button class="tab" data-tab="due" type="button">
+        Due <span class="count danger" id="count-due">0</span>
+      </button>
+      <button class="tab" data-tab="completed" type="button">
+        Done <span class="count" id="count-completed">0</span>
+      </button>
+    </nav>
+
+    <!-- Reminder List -->
+    <main class="list-wrap" id="reminder-list"></main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span id="channels-summary" class="footer-meta">Desktop • Sound</span>
+      <div class="footer-actions">
+        <button id="btn-clear-completed" class="text-btn hidden" type="button">Clear Done</button>
+        <button id="btn-footer-settings" class="text-btn accent" type="button">Settings</button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
