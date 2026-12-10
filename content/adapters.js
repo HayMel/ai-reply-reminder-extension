@@ -61,25 +61,30 @@
     return score;
   }
 
-  function extractCleanText(el, preferredSelectors = []) {
-    if (!el) return '';
-    for (const sel of preferredSelectors) {
-      const target = el.querySelector(sel);
-      if (target) {
-        const txt = getTextWithoutExtensionNodes(target);
-        if (txt.length > 0) return txt;
-      }
-    }
-    return getTextWithoutExtensionNodes(el);
-  }
-
-  function getTextWithoutExtensionNodes(root) {
+  function getTextWithoutExtensionNodes(root, extraExcludeSelectors = []) {
     const clone = root.cloneNode(true);
-    const injected = clone.querySelectorAll('.ai-rr-trigger, [data-ai-rr-ignore="true"]');
-    for (const node of injected) {
+    const selectors = [
+      '.ai-rr-trigger',
+      '[data-ai-rr-ignore="true"]',
+      ...extraExcludeSelectors
+    ];
+    const ignored = clone.querySelectorAll(selectors.join(', '));
+    for (const node of ignored) {
       node.remove();
     }
     return normalizeText(clone.innerText || clone.textContent || '');
+  }
+
+  function extractCleanText(el, preferredSelectors = [], extraExcludeSelectors = []) {
+    if (!el) return '';
+    for (const sel of preferredSelectors) {
+      const target = el.querySelector(sel);
+      if (target && !extraExcludeSelectors.some((ex) => target.closest(ex))) {
+        const txt = getTextWithoutExtensionNodes(target, extraExcludeSelectors);
+        if (txt.length > 0) return txt;
+      }
+    }
+    return getTextWithoutExtensionNodes(el, extraExcludeSelectors);
   }
 
   function deduplicateNested(elements) {
@@ -103,6 +108,36 @@
     if (host.includes('gemini.google.com')) return 'gemini';
     if (host.includes('chatgpt.com') || host.includes('chat.openai.com')) return 'chatgpt';
     if (host.includes('claude.ai')) return 'claude';
+    return null;
+  }
+
+  function isInsideCodeBlock(el) {
+    return Boolean(el && el.closest('pre, code'));
+  }
+
+  function findToolbarRowFromButton(btn, boundaryEl) {
+    if (!btn || !btn.parentElement) return null;
+    // Walk up from the native action button (skipping single-button tooltip wrappers like Radix <span>)
+    // until we reach the flex toolbar row containing multiple action buttons.
+    let node = btn.parentElement;
+    for (let depth = 0; depth < 4 && node && node !== boundaryEl && node !== document.body; depth++) {
+      const btnCount = node.querySelectorAll('button').length;
+      if (btnCount >= 2) {
+        const style = window.getComputedStyle(node);
+        if (style.display !== 'none' && style.visibility !== 'hidden') {
+          return node;
+        }
+      }
+      node = node.parentElement;
+    }
+    // Fallback to immediate parent only if it's a visible element (not a tiny inline span tooltip)
+    const parent = btn.parentElement;
+    if (parent && parent.tagName !== 'SPAN') {
+      const style = window.getComputedStyle(parent);
+      if (style.display !== 'none' && style.visibility !== 'hidden') {
+        return parent;
+      }
+    }
     return null;
   }
 
@@ -164,21 +199,105 @@
       id: 'chatgpt',
       name: 'ChatGPT',
       findMessageElements() {
-        const nodes = Array.from(document.querySelectorAll('[data-message-author-role="assistant"]'));
+        // 1. Classic ChatGPT DOM
+        let nodes = Array.from(document.querySelectorAll('[data-message-author-role="assistant"]'));
+        if (nodes.length === 0) {
+          nodes = Array.from(document.querySelectorAll('article[data-turn="assistant"]'));
+        }
+        // 2. New ChatGPT virtualized-turn DOM (data-talvt-turn-state / data-turn-key)
+        if (nodes.length === 0) {
+          nodes = Array.from(
+            document.querySelectorAll(
+              '[data-content-search-unit-key$=":assistant"], [data-chatgpt-search-unit-key$=":assistant"]'
+            )
+          );
+        }
+        if (nodes.length === 0) {
+          nodes = Array.from(
+            document.querySelectorAll('[data-talvt-turn-state], [data-turn-key], [data-virtualized-turn]')
+          );
+        }
         return deduplicateNested(nodes).filter((el) => this.extractText(el).length >= 2);
       },
       extractText(el) {
-        return extractCleanText(el, ['.markdown', '.prose']);
+        const userExcludes = [
+          '[data-content-search-unit-key$=":user"]',
+          '[data-chatgpt-search-unit-key$=":user"]',
+          '[data-markdown-copy="exclude"]'
+        ];
+        return extractCleanText(el, ['.markdown', '.prose'], userExcludes);
       },
       findActionBar(el) {
-        const turn = el.closest('article[data-testid^="conversation-turn-"]') || el.parentElement;
+        const turn =
+          (el.matches('[data-talvt-turn-state], [data-turn-key], [data-virtualized-turn]')
+            ? el
+            : el.closest(
+                'article[data-testid^="conversation-turn-"], article[data-turn], article, [data-talvt-turn-state], [data-turn-key], div.agent-turn'
+              )) || el.parentElement;
         if (!turn) return null;
-        const copyBtn = turn.querySelector(
-          'button[data-testid="copy-turn-action-button"], button[aria-label*="Copy"]'
-        );
-        if (copyBtn && copyBtn.parentElement && copyBtn.parentElement.offsetParent !== null) {
-          return copyBtn.parentElement;
+
+        const isUserSection = (node) =>
+          Boolean(
+            node &&
+              node.closest(
+                '[data-content-search-unit-key$=":user"], [data-chatgpt-search-unit-key$=":user"]'
+              )
+          );
+
+        // 1. New ChatGPT UI: "Read aloud" button only appears in the assistant action bar
+        const readAloudBtn = Array.from(
+          turn.querySelectorAll('button[aria-label*="Read aloud" i]')
+        ).find((b) => !isInsideCodeBlock(b) && !isUserSection(b));
+        if (readAloudBtn) {
+          const row = findToolbarRowFromButton(readAloudBtn, turn);
+          if (row) return row;
         }
+
+        // 2. Classic language-independent data-testid turn action buttons
+        const testIdSelectors = [
+          'button[data-testid="copy-turn-action-button"]',
+          'button[data-testid="good-response-turn-action-button"]',
+          'button[data-testid="bad-response-turn-action-button"]',
+          'button[data-testid="voice-play-turn-action-button"]',
+          'button[data-testid="regenerate-turn-action-button"]'
+        ];
+        for (const sel of testIdSelectors) {
+          const btn = turn.querySelector(sel);
+          if (btn && !isInsideCodeBlock(btn) && !isUserSection(btn)) {
+            const row = findToolbarRowFromButton(btn, turn);
+            if (row) return row;
+          }
+        }
+
+        // 3. New ChatGPT UI: assistant toolbar <div data-markdown-copy="exclude"> outside user section
+        const excludeBars = Array.from(
+          turn.querySelectorAll('[data-markdown-copy="exclude"]')
+        ).filter((bar) => {
+          if (isUserSection(bar) || isInsideCodeBlock(bar)) return false;
+          // Prefer innermost container that holds >= 2 direct/descendant action buttons
+          const btns = bar.querySelectorAll('button');
+          if (btns.length < 2) return false;
+          const nestedExclude = bar.querySelector('[data-markdown-copy="exclude"]');
+          return !nestedExclude || nestedExclude.querySelectorAll('button').length < 2;
+        });
+        if (excludeBars.length > 0) {
+          const bar = excludeBars[excludeBars.length - 1];
+          const style = window.getComputedStyle(bar);
+          if (style.display !== 'none' && style.visibility !== 'hidden') {
+            return bar;
+          }
+        }
+
+        // 4. Secondary fallback: non-code-block, non-user Copy button inside the turn
+        const copyButtons = Array.from(turn.querySelectorAll('button[aria-label*="Copy" i]')).filter(
+          (b) => !isInsideCodeBlock(b) && !isUserSection(b)
+        );
+        const lastCopy = copyButtons[copyButtons.length - 1];
+        if (lastCopy) {
+          const row = findToolbarRowFromButton(lastCopy, turn);
+          if (row) return row;
+        }
+
         return null;
       },
       getChatTitle() {
@@ -206,11 +325,12 @@
       findActionBar(el) {
         const wrapper = el.closest('[data-test-render-count], .group') || el.parentElement;
         if (!wrapper) return null;
-        const copyBtn = wrapper.querySelector(
-          'button[data-testid="action-bar-copy"], button[aria-label*="Copy"]'
-        );
-        if (copyBtn && copyBtn.parentElement && copyBtn.parentElement.offsetParent !== null) {
-          return copyBtn.parentElement;
+        const copyButtons = Array.from(
+          wrapper.querySelectorAll('button[data-testid="action-bar-copy"], button[aria-label*="Copy"]')
+        ).filter((b) => !isInsideCodeBlock(b));
+        const copyBtn = copyButtons[copyButtons.length - 1];
+        if (copyBtn) {
+          return findToolbarRowFromButton(copyBtn, wrapper);
         }
         return null;
       },

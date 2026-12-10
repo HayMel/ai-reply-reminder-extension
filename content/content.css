@@ -1,11 +1,11 @@
 /* Minimal host-side styles for AI Reply Reminder injected triggers & highlight pulse */
 
 .ai-rr-msg-host {
-  position: relative;
+  position: relative !important;
 }
 
 .ai-rr-trigger {
-  display: inline-flex;
+  display: inline-flex !important;
   align-items: center;
   justify-content: center;
   gap: 5px;
@@ -16,8 +16,10 @@
   border-radius: 999px;
   background: transparent;
   color: inherit;
-  opacity: 0.72;
+  opacity: 0.78;
   cursor: pointer;
+  pointer-events: auto !important;
+  visibility: visible !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 12px;
   font-weight: 500;
@@ -25,12 +27,13 @@
   transition: background-color 0.16s ease, color 0.16s ease, opacity 0.16s ease, transform 0.12s ease;
   vertical-align: middle;
   box-sizing: border-box;
-  z-index: 5;
+  flex-shrink: 0;
+  z-index: 20;
 }
 
 .ai-rr-trigger:hover {
   opacity: 1;
-  background-color: rgba(99, 102, 241, 0.14);
+  background-color: rgba(99, 102, 241, 0.16);
   color: #6366f1;
 }
 
@@ -39,8 +42,10 @@
 }
 
 .ai-rr-trigger svg {
-  width: 16px;
-  height: 16px;
+  width: 16px !important;
+  height: 16px !important;
+  stroke: currentColor;
+  fill: none;
   flex-shrink: 0;
   display: block;
 }
@@ -49,10 +54,11 @@
   position: absolute;
   top: 6px;
   right: 6px;
-  background-color: rgba(127, 127, 127, 0.12);
+  background-color: rgba(127, 127, 127, 0.16);
+  border: 1px solid rgba(127, 127, 127, 0.22);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  opacity: 0.45;
+  opacity: 0.72;
   padding: 0 8px;
 }
 
